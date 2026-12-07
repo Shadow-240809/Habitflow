@@ -1,0 +1,8 @@
+{
+  "name": "HabitFlow",
+  "description": "Material 3 Expressive habit tracker and momentum system, featuring contribution heatmaps, hydration tracking, and multi-style theming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "HabitFlow",
+  "description": "Material 3 Expressive habit tracker and hydration momentum system inspired by Streak, featuring contribution heatmaps, multi-style theming, and daily streaks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

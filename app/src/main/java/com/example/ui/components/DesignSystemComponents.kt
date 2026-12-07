@@ -1,0 +1,455 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.ui.glass.HabitCard
+import com.example.ui.glass.HabitFlowGlassSegmentedControl
+import com.example.ui.theme.LocalHabitMotion
+import com.example.ui.theme.tabular
+
+/**
+ * Editorial, calm screen top header with restrained sizing and generous breathing room.
+ */
+@Composable
+fun EditorialScreenHeader(
+    eyebrow: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable RowScope.() -> Unit)? = null
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = eyebrow.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = cs.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (trailing != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = trailing
+            )
+        }
+    }
+}
+
+/**
+ * Quiet section header with optional right-side action link.
+ */
+@Composable
+fun SectionLabel(
+    title: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = cs.onSurface
+        )
+        if (actionLabel != null && onAction != null) {
+            TextButton(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = cs.primary
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Crisp linear progress bar with smooth animated fill and subtle rounded track.
+ * Avoids visual overload from repetitive circular rings.
+ */
+@Composable
+fun RefinedLinearProgress(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    height: Dp = 8.dp,
+    fillColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
+) {
+    val motion = LocalHabitMotion.current
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = motion.spatialSpec(),
+        label = "refined_linear_progress"
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape)
+            .background(trackColor)
+    ) {
+        if (animated > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animated)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(fillColor)
+            )
+        }
+    }
+}
+
+/**
+ * Restrained tabular-numeral pill for streaks, percentages, or compact summaries.
+ */
+@Composable
+fun MetricBadge(
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.tabular(),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * Harmonized subtle icon badge used in habit rows, routine blocks, and detail headers.
+ */
+@Composable
+fun CompactIconBadge(
+    icon: ImageVector,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp
+) {
+    val container by animateColorAsState(
+        targetValue = accentColor.copy(alpha = 0.13f),
+        animationSpec = LocalHabitMotion.current.fastEffectsSpec(),
+        label = "icon_badge_bg"
+    )
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = container,
+        modifier = modifier.size(size)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+/**
+ * Progressive-disclosure collapsible section for secondary dashboard insights.
+ */
+@Composable
+fun CollapsibleInsightCard(
+    title: String,
+    summaryText: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    tag: String = "collapsible_insight",
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val motion = LocalHabitMotion.current
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "chevron_rotate"
+    )
+
+    HabitCard(
+        modifier = modifier.fillMaxWidth(),
+        useGlassWhenEnabled = false
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .testTag(tag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (leadingIcon != null) {
+                CompactIconBadge(icon = leadingIcon, accentColor = accentColor, size = 36.dp, iconSize = 18.dp)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface
+                )
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier
+                    .size(22.dp)
+                    .rotate(rotation)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(motion.spatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+            exit = shrinkVertically(motion.spatialSpec()) + fadeOut(motion.fastEffectsSpec())
+        ) {
+            Column(modifier = Modifier.padding(top = 14.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * Clean 2-option segmented switcher for views like Habits / Monthly Insights.
+ */
+@Composable
+fun SegmentedViewSwitch(
+    options: List<Pair<String, String>>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HabitFlowGlassSegmentedControl(
+        options = options,
+        selectedId = selectedId,
+        onSelect = onSelect,
+        modifier = modifier
+    )
+}
+
+/**
+ * Editorial segmented progress bar for discrete daily counts (1..12 items), seamlessly falling
+ * back to [RefinedLinearProgress] when empty or above 12 items so segments never crowd.
+ */
+@Composable
+fun SegmentedProgressStrip(
+    completed: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    height: Dp = 10.dp,
+    fillColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
+) {
+    val motion = LocalHabitMotion.current
+    if (total <= 0 || total > 12) {
+        RefinedLinearProgress(
+            progress = if (total > 0) completed.toFloat() / total else 0f,
+            modifier = modifier,
+            height = height,
+            fillColor = fillColor,
+            trackColor = trackColor
+        )
+        return
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (i in 0 until total) {
+            val filled = i < completed
+            val segColor by animateColorAsState(
+                targetValue = if (filled) fillColor else trackColor,
+                animationSpec = motion.fastEffectsSpec(),
+                label = "seg_progress_$i"
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(height)
+                    .clip(CircleShape)
+                    .background(segColor)
+            )
+        }
+    }
+}
+
+/**
+ * Calm inline loading banner for asynchronous local I/O operations (e.g., backup export/restore
+ * or photo wallpaper import) with subtle indeterminate linear progress.
+ */
+@Composable
+fun LoadingStateCard(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    HabitCard(modifier = modifier.fillMaxWidth()) {
+        Text(text = title, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Spacer(modifier = Modifier.height(10.dp))
+        LinearProgressIndicator(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(CircleShape),
+            color = cs.primary,
+            trackColor = cs.surfaceContainerHighest
+        )
+    }
+}
+
+/**
+ * Clear, non-intrusive error recovery card explaining the issue and offering a direct action.
+ */
+@Composable
+fun ErrorRecoveryCard(
+    title: String,
+    message: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    HabitCard(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = cs.errorContainer.copy(alpha = 0.45f)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CompactIconBadge(
+                icon = Icons.Rounded.ErrorOutline,
+                accentColor = cs.error,
+                size = 40.dp,
+                iconSize = 20.dp
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+                Text(text = message, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        FilledTonalButton(
+            onClick = onAction,
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(actionLabel)
+        }
+    }
+}
+
