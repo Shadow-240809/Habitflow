@@ -1,6 +1,6 @@
 {
   "name": "HabitFlow",
-  "description": "Material 3 Expressive habit tracker and hydration momentum system inspired by Streak, featuring contribution heatmaps, multi-style theming, and daily streaks.",
+  "description": "Offline-first Android habit, routine, task, and hydration companion built with Kotlin, Jetpack Compose, Material 3, Room, Liquid Glass UI, and interactive home screen widgets.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
