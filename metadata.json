@@ -1,6 +1,6 @@
 {
   "name": "HabitFlow",
-  "description": "Offline-first Android habit, routine, task, and hydration companion built with Kotlin, Jetpack Compose, Material 3, Room, Liquid Glass UI, and interactive home screen widgets.",
+  "description": "Offline-first Android habit, routine, task, focus timer, and hydration companion built with Kotlin, Jetpack Compose, Material 3, Room, Vitro Liquid Glass UI, and configurable home screen widgets.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

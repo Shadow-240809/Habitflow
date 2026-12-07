@@ -6,6 +6,8 @@
     <!-- Optional exact alarm only if user opts in from Settings; USE_EXACT_ALARM is intentionally omitted -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:name=".HabitFlowApp"
@@ -32,20 +34,21 @@
         </activity>
 
         <receiver
-            android:name="com.example.notification.NotificationReceiver"
+            android:name="com.habitflow.app.notification.NotificationReceiver"
             android:exported="false" />
 
         <receiver
-            android:name="com.example.notification.NotificationActionReceiver"
+            android:name="com.habitflow.app.notification.NotificationActionReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.example.habitflow.ACTION_MARK_DONE" />
-                <action android:name="com.example.habitflow.ACTION_SNOOZE" />
+                <action android:name="com.habitflow.app.ACTION_MARK_DONE" />
+                <action android:name="com.habitflow.app.ACTION_ADD_ONE" />
+                <action android:name="com.habitflow.app.ACTION_SNOOZE" />
             </intent-filter>
         </receiver>
 
         <receiver
-            android:name="com.example.notification.BootReceiver"
+            android:name="com.habitflow.app.notification.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -55,7 +58,7 @@
         </receiver>
 
         <receiver
-            android:name="com.example.widget.HabitsWidgetProvider"
+            android:name="com.habitflow.app.widget.HabitsWidgetProvider"
             android:exported="true"
             android:label="@string/widget_habits_label">
             <intent-filter>
@@ -67,7 +70,7 @@
         </receiver>
 
         <receiver
-            android:name="com.example.widget.WaterWidgetProvider"
+            android:name="com.habitflow.app.widget.WaterWidgetProvider"
             android:exported="true"
             android:label="@string/widget_water_label">
             <intent-filter>
@@ -79,9 +82,78 @@
         </receiver>
 
         <service
-            android:name="com.example.widget.HabitsWidgetService"
+            android:name="com.habitflow.app.widget.HabitsWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver
+            android:name="com.habitflow.app.widget.StatsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_stats_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stats_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.habitflow.app.widget.HeatmapWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_heatmap_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_heatmap_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.habitflow.app.widget.TodosWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_todos_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_todos_info" />
+        </receiver>
+
+        <service
+            android:name="com.habitflow.app.widget.TodosWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <activity
+            android:name="com.habitflow.app.widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name="com.habitflow.app.focus.FocusTimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Focus and Pomodoro countdown timer" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

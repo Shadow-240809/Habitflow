@@ -1,8 +1,6 @@
 {
   "name": "HabitFlow",
-  "description": "Material 3 Expressive habit tracker and momentum system, featuring contribution heatmaps, hydration tracking, and multi-style theming.",
+  "description": "Offline-first Android habit, routine, task, focus timer, and hydration companion built with Kotlin, Jetpack Compose, Material 3, Room, Vitro Liquid Glass UI, and configurable home screen widgets.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.habitflow.app"
   compileSdk = 37
 
   defaultConfig {
-    applicationId = "com.aistudio.studypulse.ai.jrnmff"
+    applicationId = "com.habitflow.app"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
