@@ -3,9 +3,11 @@ package com.example.ui.wallpaper
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -222,58 +224,102 @@ object WallpaperStorage {
      */
     suspend fun importPhotoFromUri(context: Context, uri: Uri): Result<ImportedWallpaper> =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val resolver = context.contentResolver
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                resolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, bounds)
-                } ?: error("Unable to open selected photo")
+            var stagingFile: File? = null
+            try {
+                Result.success(
+                    run {
+                        val resolver = context.contentResolver
+                        stagingFile = File.createTempFile("wp_stage_", ".tmp", context.cacheDir)
+                        val staged = stagingFile!!
 
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                    error("Selected file is not a supported image")
-                }
+                        // Copy the picked URI in a single read pass so one-shot / cloud Picker URIs never fail on re-open
+                        val copiedBytes = (resolver.openInputStream(uri) ?: resolver.openAssetFileDescriptor(uri, "r")?.createInputStream())?.use { input ->
+                            FileOutputStream(staged).use { output ->
+                                input.copyTo(output)
+                            }
+                        } ?: error("Unable to open selected photo")
 
-                val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DIMENSION_PX)
-                val decodeOpts = BitmapFactory.Options().apply {
-                    inSampleSize = sampleSize
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                val rawBitmap = resolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, decodeOpts)
-                } ?: error("Unable to decode selected photo")
+                        if (copiedBytes <= 0L || staged.length() <= 0L) {
+                            error("Selected photo file was empty")
+                        }
 
-                val orientation = runCatching {
-                    resolver.openInputStream(uri)?.use { stream ->
-                        ExifInterface(stream).getAttributeInt(
-                            ExifInterface.TAG_ORIENTATION,
-                            ExifInterface.ORIENTATION_NORMAL
+                        val decodedRaw = decodeStagedBitmap(staged, MAX_DIMENSION_PX)
+                            ?: error("Selected file is not a supported image")
+
+                        val orientation = runCatching {
+                            ExifInterface(staged.absolutePath).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )
+                        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+                        val oriented = applyExifOrientation(decodedRaw, orientation)
+                        val finalBitmap = scaleDownIfNeeded(oriented, MAX_DIMENSION_PX)
+                        val accentSeed = WallpaperColorExtractor.extractDominantAccentColor(finalBitmap)
+
+                        val dir = File(context.filesDir, WALLPAPER_DIR).apply { mkdirs() }
+                        val outFile = File(dir, "custom_wallpaper_${System.currentTimeMillis()}.jpg")
+                        FileOutputStream(outFile).use { fos ->
+                            if (!finalBitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos)) {
+                                error("Failed to save wallpaper image")
+                            }
+                            fos.fd.sync()
+                        }
+
+                        // Remove older custom wallpaper files after the new one has been written safely
+                        dir.listFiles()?.forEach { old ->
+                            if (old.absolutePath != outFile.absolutePath) {
+                                runCatching { old.delete() }
+                            }
+                        }
+
+                        if (finalBitmap !== oriented) finalBitmap.recycle()
+                        if (oriented !== decodedRaw) oriented.recycle()
+                        decodedRaw.recycle()
+
+                        ImportedWallpaper(
+                            filePath = outFile.absolutePath,
+                            extractedSeedArgb = accentSeed
                         )
-                    } ?: ExifInterface.ORIENTATION_NORMAL
-                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-
-                val oriented = applyExifOrientation(rawBitmap, orientation)
-                val finalBitmap = scaleDownIfNeeded(oriented, MAX_DIMENSION_PX)
-                val accentSeed = WallpaperColorExtractor.extractDominantAccentColor(finalBitmap)
-
-                val dir = File(context.filesDir, WALLPAPER_DIR).apply { mkdirs() }
-                // Clean old copies so storage stays bounded
-                dir.listFiles()?.forEach { old -> runCatching { old.delete() } }
-
-                val outFile = File(dir, "custom_wallpaper_${System.currentTimeMillis()}.jpg")
-                FileOutputStream(outFile).use { fos ->
-                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos)
-                }
-
-                if (finalBitmap !== oriented) finalBitmap.recycle()
-                if (oriented !== rawBitmap) oriented.recycle()
-                rawBitmap.recycle()
-
-                ImportedWallpaper(
-                    filePath = outFile.absolutePath,
-                    extractedSeedArgb = accentSeed
+                    }
                 )
+            } catch (t: Throwable) {
+                Result.failure(t)
+            } finally {
+                runCatching { stagingFile?.delete() }
             }
         }
+
+    private fun decodeStagedBitmap(file: File, maxDim: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDim)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeFile(file.absolutePath, decodeOpts)?.let { return it }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return runCatching {
+                val source = ImageDecoder.createSource(file)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val w = info.size.width
+                    val h = info.size.height
+                    val largest = max(w, h)
+                    if (largest > maxDim && largest > 0) {
+                        val ratio = maxDim.toFloat() / largest.toFloat()
+                        decoder.setTargetSize(
+                            (w * ratio).roundToInt().coerceAtLeast(1),
+                            (h * ratio).roundToInt().coerceAtLeast(1)
+                        )
+                    }
+                }
+            }.getOrNull()
+        }
+        return null
+    }
 
     fun deleteCustomPhoto(context: Context, path: String?) {
         if (path.isNullOrBlank()) return

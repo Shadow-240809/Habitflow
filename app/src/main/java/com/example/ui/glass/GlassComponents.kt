@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -49,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,6 +79,7 @@ fun HabitFlowGlassButton(
     tintColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     sampleContent: Boolean = false,
+    useGlassShader: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit
 ) {
@@ -117,6 +120,51 @@ fun HabitFlowGlassButton(
         return
     }
 
+    if (!useGlassShader) {
+        val rimBrush = remember(tintColor, contentColor) {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.42f),
+                    contentColor.copy(alpha = 0.18f)
+                )
+            )
+        }
+        Box(
+            modifier = modifier
+                .heightIn(min = 48.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = if (enabled) 1f else 0.45f
+                }
+                .clip(shape)
+                .background(tintColor.copy(alpha = 0.88f))
+                .border(width = 0.85.dp, brush = rimBrush, shape = shape)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = ripple(color = contentColor),
+                    role = Role.Button
+                ) {
+                    motion.performHaptic(view)
+                    onClick()
+                },
+            contentAlignment = Alignment.Center,
+            propagateMinConstraints = true
+        ) {
+            Row(
+                modifier = Modifier.padding(contentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CompositionLocalProvider(LocalContentColor provides contentColor) {
+                    content()
+                }
+            }
+        }
+        return
+    }
+
     val glassState = rememberGlassEffectState()
     HabitFlowGlassSurface(
         shape = shape,
@@ -126,6 +174,15 @@ fun HabitFlowGlassButton(
         sampleContent = sampleContent,
         glassState = glassState,
         interactionSource = interactionSource,
+        onClick = {
+            motion.performHaptic(view)
+            onClick()
+        },
+        clickEnabled = enabled,
+        clickRole = Role.Button,
+        clickInteractionSource = interactionSource,
+        clickIndication = ripple(color = contentColor),
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .heightIn(min = 48.dp)
             .graphicsLayer {
@@ -135,17 +192,7 @@ fun HabitFlowGlassButton(
             }
     ) {
         Row(
-            modifier = Modifier
-                .clickable(
-                    enabled = enabled,
-                    interactionSource = interactionSource,
-                    indication = ripple(color = contentColor),
-                    role = Role.Button
-                ) {
-                    motion.performHaptic(view)
-                    onClick()
-                }
-                .padding(contentPadding),
+            modifier = Modifier.padding(contentPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -195,6 +242,7 @@ fun HabitFlowGlassIconButton(
     tintColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     sampleContent: Boolean = false,
+    useGlassShader: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val themeConfig = LocalThemeConfig.current
@@ -232,27 +280,18 @@ fun HabitFlowGlassIconButton(
         return
     }
 
-    val glassState = rememberGlassEffectState()
-    HabitFlowGlassSurface(
-        shape = CircleShape,
-        tintColor = tintColor,
-        interactive = enabled && !motion.isReducedOrOff,
-        ensureReadableScrim = true,
-        sampleContent = sampleContent,
-        glassState = glassState,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .size(size.coerceAtLeast(48.dp))
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.45f
-            }
-    ) {
+    val resolvedSize = size.coerceAtLeast(48.dp)
+    if (!useGlassShader) {
         Box(
-            modifier = Modifier
-                .size(size.coerceAtLeast(48.dp))
+            modifier = modifier
+                .size(resolvedSize)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = if (enabled) 1f else 0.45f
+                }
                 .clip(CircleShape)
+                .background(tintColor.copy(alpha = 0.65f))
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
@@ -267,6 +306,38 @@ fun HabitFlowGlassIconButton(
             CompositionLocalProvider(LocalContentColor provides contentColor) {
                 content()
             }
+        }
+        return
+    }
+
+    val glassState = rememberGlassEffectState()
+    HabitFlowGlassSurface(
+        shape = CircleShape,
+        tintColor = tintColor,
+        interactive = enabled && !motion.isReducedOrOff,
+        ensureReadableScrim = true,
+        sampleContent = sampleContent,
+        glassState = glassState,
+        interactionSource = interactionSource,
+        onClick = {
+            motion.performHaptic(view)
+            onClick()
+        },
+        clickEnabled = enabled,
+        clickRole = Role.Button,
+        clickInteractionSource = interactionSource,
+        clickIndication = ripple(color = contentColor),
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(resolvedSize)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.45f
+            }
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            content()
         }
     }
 }
@@ -353,11 +424,7 @@ fun HabitFlowGlassSegmentedControl(
         label = "vitro_seg_indicator"
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .habitFlowGlassContainer(spacing = 8.dp)
-    ) {
+    Box(modifier = modifier.fillMaxWidth()) {
         HabitFlowGlassSurface(
             shape = CircleShape,
             tintColor = cs.surfaceContainerLow,
@@ -365,7 +432,7 @@ fun HabitFlowGlassSegmentedControl(
             sampleContent = sampleContent,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(52.dp)
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -376,7 +443,7 @@ fun HabitFlowGlassSegmentedControl(
                 val count = options.size.coerceAtLeast(1)
                 val segWidth = maxWidth / count
 
-                // Sliding interactive Vitro indicator capsule
+                // Single-pass frosted selection capsule inside the outer Vitro glass pill
                 Box(
                     modifier = Modifier
                         .width(segWidth)
@@ -385,19 +452,19 @@ fun HabitFlowGlassSegmentedControl(
                             translationX = animatedIndex * size.width
                         }
                         .padding(horizontal = 1.dp)
-                ) {
-                    HabitFlowGlassSurface(
-                        shape = CircleShape,
-                        style = HabitFlowGlassStyle.REGULAR,
-                        tintColor = cs.primaryContainer,
-                        interactive = !motion.isReducedOrOff,
-                        ensureReadableScrim = true,
-                        sampleContent = sampleContent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight()
-                    ) {}
-                }
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer.copy(alpha = 0.84f))
+                        .border(
+                            width = 0.85.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.45f),
+                                    cs.primary.copy(alpha = 0.25f)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                )
 
                 Row(
                     modifier = Modifier
@@ -514,10 +581,12 @@ fun HabitFlowGlassBottomSheet(
             )
         }
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            content = content
-        )
+        CompositionLocalProvider(LocalInsideModalSurface provides true) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                content = content
+            )
+        }
     }
 }
 
@@ -532,7 +601,8 @@ fun HabitFlowGlassChip(
     onClick: () -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    sampleContent: Boolean = false
+    sampleContent: Boolean = false,
+    useGlassShader: Boolean = false
 ) {
     val cs = MaterialTheme.colorScheme
     val themeConfig = LocalThemeConfig.current
@@ -560,7 +630,6 @@ fun HabitFlowGlassChip(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val glassState = rememberGlassEffectState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && !motion.isOff) 0.94f else 1f,
         animationSpec = motion.fastSpatialSpec(),
@@ -577,6 +646,52 @@ fun HabitFlowGlassChip(
         label = "vitro_chip_fg"
     )
 
+    if (!useGlassShader) {
+        // Lightweight frosted specular pill avoids allocating per-chip AGSL blur passes inside LazyRows
+        val rimBrush = remember(selected, cs.primary, cs.outlineVariant) {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (selected) 0.45f else 0.30f),
+                    (if (selected) cs.primary else cs.outlineVariant).copy(alpha = 0.42f)
+                )
+            )
+        }
+        Box(
+            modifier = modifier
+                .heightIn(min = 48.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .background(tint.copy(alpha = if (selected) 0.90f else 0.72f))
+                .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(color = contentColor),
+                    role = Role.Tab
+                ) {
+                    motion.performHaptic(view)
+                    onClick()
+                }
+                .semantics { this.selected = selected }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        return
+    }
+
+    val glassState = rememberGlassEffectState()
     HabitFlowGlassSurface(
         shape = CircleShape,
         style = if (selected) HabitFlowGlassStyle.REGULAR else HabitFlowGlassStyle.AUTO,
@@ -586,6 +701,14 @@ fun HabitFlowGlassChip(
         sampleContent = sampleContent,
         glassState = glassState,
         interactionSource = interactionSource,
+        onClick = {
+            motion.performHaptic(view)
+            onClick()
+        },
+        clickRole = Role.Tab,
+        clickInteractionSource = interactionSource,
+        clickIndication = ripple(color = contentColor),
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .heightIn(min = 48.dp)
             .graphicsLayer {
@@ -595,18 +718,7 @@ fun HabitFlowGlassChip(
             .semantics { this.selected = selected }
     ) {
         Box(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(color = contentColor),
-                    role = Role.Tab
-                ) {
-                    motion.performHaptic(view)
-                    onClick()
-                }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

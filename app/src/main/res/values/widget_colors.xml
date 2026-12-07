@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#EFF7FAFC</color>
+    <color name="widget_surface_stroke">#55FFFFFF</color>
+    <color name="widget_tile_surface">#B8EBF1F6</color>
+    <color name="widget_primary">#006874</color>
+    <color name="widget_primary_container">#C6EFF6</color>
+    <color name="widget_on_primary_container">#00363D</color>
+    <color name="widget_hydration">#0284C7</color>
+    <color name="widget_hydration_container">#DCF2FF</color>
+    <color name="widget_on_hydration_container">#075985</color>
+    <color name="widget_success">#10B981</color>
+    <color name="widget_success_container">#D1FAE5</color>
+    <color name="widget_on_success_container">#065F46</color>
+    <color name="widget_text_primary">#111827</color>
+    <color name="widget_text_secondary">#4B5563</color>
+    <color name="widget_text_completed">#6B7280</color>
+    <color name="widget_progress_track">#D4E2EC</color>
+</resources>

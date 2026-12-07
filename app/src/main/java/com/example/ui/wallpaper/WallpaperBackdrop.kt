@@ -58,7 +58,8 @@ fun WallpaperBackdropLayer(
     tiltOffsetX: Float = 0f,
     tiltOffsetY: Float = 0f,
     isPreview: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tiltProvider: (() -> Pair<Float, Float>)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
@@ -100,17 +101,6 @@ fun WallpaperBackdropLayer(
         0.55f
     }
 
-    val smoothParallaxX by animateFloatAsState(
-        targetValue = if (allowMotion) tiltOffsetX.coerceIn(-1f, 1f) else 0f,
-        animationSpec = motion.effectsSpec(),
-        label = "wallpaper_parallax_x"
-    )
-    val smoothParallaxY by animateFloatAsState(
-        targetValue = if (allowMotion) tiltOffsetY.coerceIn(-1f, 1f) else 0f,
-        animationSpec = motion.effectsSpec(),
-        label = "wallpaper_parallax_y"
-    )
-
     val blurDp = if (isPreview) (safeConfig.blurRadiusDp * 0.45f) else safeConfig.blurRadiusDp
     val hardwareBlurMod = if (blurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier.blur(radius = blurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
@@ -120,10 +110,11 @@ fun WallpaperBackdropLayer(
 
     val parallaxMod = if (allowMotion) {
         Modifier.graphicsLayer {
+            val (px, py) = tiltProvider?.invoke() ?: (tiltOffsetX to tiltOffsetY)
             scaleX = 1.07f
             scaleY = 1.07f
-            translationX = smoothParallaxX * 14.dp.toPx()
-            translationY = smoothParallaxY * 14.dp.toPx()
+            translationX = px.coerceIn(-1f, 1f) * 14.dp.toPx()
+            translationY = py.coerceIn(-1f, 1f) * 14.dp.toPx()
         }
     } else {
         Modifier

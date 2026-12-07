@@ -94,6 +94,7 @@ import com.example.ui.components.EmptyStateArtType
 import com.example.ui.components.GeometricEmptyState
 import com.example.ui.components.MetricBadge
 import com.example.ui.components.RefinedLinearProgress
+import com.example.ui.components.SpatialRadialProgressRing
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassBottomSheet
 import com.example.ui.glass.HabitFlowGlassButton
@@ -267,39 +268,63 @@ fun RoutineScreen(
                 )
             }
 
-            // Quiet Progress Summary (solid Material 3 surface for crisp readability)
+            // Spatial Glass Day Cadence Hero
             item(key = "routine_progress") {
-                HabitCard(modifier = Modifier.fillMaxWidth()) {
+                val allDone = progress >= 1f && routineItems.isNotEmpty()
+                val heroAccent = if (allDone) domain.success else cs.primary
+                HabitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    useGlassWhenEnabled = true
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Day cadence",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = cs.onSurface
-                        )
-                        MetricBadge(
-                            label = "${(progress * 100).toInt()}%",
-                            containerColor = if (progress >= 1f && routineItems.isNotEmpty()) domain.successContainer else cs.primaryContainer,
-                            contentColor = if (progress >= 1f && routineItems.isNotEmpty()) domain.onSuccessContainer else cs.onPrimaryContainer
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("DAY CADENCE", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                            Text(
+                                text = if (allDone) "All routine steps done" else "$doneCount of ${routineItems.size} steps completed",
+                                style = MaterialTheme.typography.titleMedium.tabular(),
+                                color = cs.onSurface
+                            )
+                            Text(
+                                text = "Structured across ${allBlocks.size} daily blocks",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        SpatialRadialProgressRing(
+                            progress = progress,
+                            size = 64.dp,
+                            strokeWidth = 6.dp,
+                            fillColor = heroAccent,
+                            trackColor = cs.surfaceContainerHighest.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "${(progress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium.tabular(),
+                                color = cs.onSurface
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     RefinedLinearProgress(
                         progress = progress,
-                        height = 8.dp,
-                        fillColor = if (progress >= 1f && routineItems.isNotEmpty()) domain.success else cs.primary
+                        height = 7.dp,
+                        fillColor = heroAccent
                     )
                 }
             }
 
-            // Block Filter Chips (Vitro Liquid Glass grouped filter controls)
+            // Block Filter Chips
             item(key = "routine_block_chips") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     LazyRow(
-                        modifier = Modifier.habitFlowGlassContainer(spacing = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         item(key = "block_all") {

@@ -16,6 +16,7 @@ import com.example.data.db.WaterLogEntity
 import com.example.data.preferences.ThemePreferencesRepository
 import com.example.data.repository.HabitFlowRepository
 import com.example.notification.ReminderScheduler
+import com.example.widget.WidgetSyncHelper
 import com.example.ui.theme.ColorSource
 import com.example.ui.theme.HctSchemeGenerator
 import com.example.ui.theme.ThemeConfig
@@ -103,14 +104,6 @@ class HabitFlowViewModel(
     val waterLogs: StateFlow<List<WaterLogEntity>> = repository.waterLogs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    init {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                repository.seedInitialDataIfNeeded()
-            }
-        }
-    }
-
     /**
      * Re-evaluates the local calendar date on resume so midnight rollovers immediately
      * refresh daily habit status, streaks, routines, water totals, and monthly progress.
@@ -119,6 +112,7 @@ class HabitFlowViewModel(
         val current = StreakCalculator.todayDateString()
         if (_todayDateString.value != current) {
             _todayDateString.value = current
+            WidgetSyncHelper.notifyAllWidgets(appContext)
         }
     }
 
@@ -232,8 +226,7 @@ class HabitFlowViewModel(
     }
 
     /**
-     * Non-destructively saves user focus preferences and ensures matching starter habits
-     * exist without removing or modifying any existing user habits.
+     * Saves user onboarding preferences without preinstalling any sample habits.
      */
     fun applyOnboardingPreferences(userName: String, focusAreas: List<String>) {
         viewModelScope.launch {
@@ -243,57 +236,6 @@ class HabitFlowViewModel(
                     focusAreas = focusAreas,
                     hasCompletedOnboarding = true
                 )
-            }
-            if (focusAreas.isEmpty()) return@launch
-            val existingTitles = habits.value.map { it.title.lowercase() }.toSet()
-            val starterCatalog = mapOf(
-                "Mindfulness" to HabitEntity(
-                    id = "habit_mindful",
-                    title = "Morning Meditation",
-                    iconKey = "meditate",
-                    colorArgb = 0xFF6B4EC4L,
-                    frequencyPerWeek = 7,
-                    reminderTime = "07:30"
-                ),
-                "Movement" to HabitEntity(
-                    id = "habit_move",
-                    title = "Strength & Mobility",
-                    iconKey = "fitness",
-                    colorArgb = 0xFF1E7B56L,
-                    frequencyPerWeek = 4,
-                    reminderTime = "17:30"
-                ),
-                "Reading" to HabitEntity(
-                    id = "habit_read",
-                    title = "Read 20 Pages",
-                    iconKey = "book",
-                    colorArgb = 0xFF3B4CCAL,
-                    frequencyPerWeek = 7,
-                    reminderTime = "21:00"
-                ),
-                "Deep Work" to HabitEntity(
-                    id = "habit_focus_deep",
-                    title = "60 min Deep Focus",
-                    iconKey = "spark",
-                    colorArgb = 0xFF28559AL,
-                    frequencyPerWeek = 5,
-                    reminderTime = "09:30"
-                ),
-                "Sleep" to HabitEntity(
-                    id = "habit_sleep_winddown",
-                    title = "Evening Wind-Down",
-                    iconKey = "sleep",
-                    colorArgb = 0xFF635D85L,
-                    frequencyPerWeek = 7,
-                    reminderTime = "22:15"
-                )
-            )
-            var nextOrder = (habits.value.maxOfOrNull { it.sortOrder } ?: 0) + 1
-            focusAreas.forEach { area ->
-                val template = starterCatalog[area] ?: return@forEach
-                if (template.title.lowercase() !in existingTitles) {
-                    repository.upsertHabit(template.copy(sortOrder = nextOrder++))
-                }
             }
         }
     }
@@ -379,6 +321,7 @@ class HabitFlowViewModel(
                         themePrefs.replaceThemeConfig(validated.themeConfig)
                     }
                     ReminderScheduler.rescheduleAll(appContext)
+                    WidgetSyncHelper.notifyAllWidgets(appContext)
                 }
                 _pendingRestorePreview.value = null
                 result.fold(
@@ -408,6 +351,7 @@ class HabitFlowViewModel(
         val today = _todayDateString.value
         viewModelScope.launch {
             val nowDone = repository.toggleHabitCompletion(habit.id, today)
+            WidgetSyncHelper.notifyAllWidgets(appContext)
             val msg = if (nowDone) "Completed \"${habit.title}\"" else "Unmarked \"${habit.title}\""
             emitMessage(
                 message = msg,
@@ -415,6 +359,7 @@ class HabitFlowViewModel(
                 onUndo = {
                     viewModelScope.launch {
                         repository.setHabitCompletion(habit.id, !nowDone, today)
+                        WidgetSyncHelper.notifyAllWidgets(appContext)
                     }
                 }
             )
@@ -424,6 +369,7 @@ class HabitFlowViewModel(
     fun toggleHabitOnDate(habit: HabitEntity, dateString: String) {
         viewModelScope.launch {
             repository.toggleHabitCompletion(habit.id, dateString)
+            WidgetSyncHelper.notifyAllWidgets(appContext)
         }
     }
 
@@ -432,6 +378,7 @@ class HabitFlowViewModel(
             repository.upsertHabit(habit)
             val useExact = themeConfig.value?.useExactAlarms == true
             ReminderScheduler.scheduleHabitReminder(appContext, habit, useExact)
+            WidgetSyncHelper.notifyAllWidgets(appContext)
         }
     }
 
@@ -441,6 +388,7 @@ class HabitFlowViewModel(
             val savedCompletions = repository.getCompletionsForHabit(habit.id)
             ReminderScheduler.cancelReminder(appContext, "habit_rem_${habit.id}", "habit", habit.id)
             repository.deleteHabit(habit)
+            WidgetSyncHelper.notifyAllWidgets(appContext)
             emitMessage(
                 message = "Deleted \"${habit.title}\"",
                 actionLabel = "Undo",
@@ -451,6 +399,7 @@ class HabitFlowViewModel(
                             val useExact = themeConfig.value?.useExactAlarms == true
                             ReminderScheduler.scheduleHabitReminder(appContext, habit, useExact)
                         }
+                        WidgetSyncHelper.notifyAllWidgets(appContext)
                     }
                 }
             )
@@ -555,11 +504,15 @@ class HabitFlowViewModel(
         val safeAmount = amountMl.coerceIn(10, 5000)
         viewModelScope.launch {
             val id = repository.addWater(safeAmount, drinkType, today)
+            WidgetSyncHelper.notifyAllWidgets(appContext)
             emitMessage(
                 message = "+$safeAmount ml $drinkType logged",
                 actionLabel = "Undo",
                 onUndo = {
-                    viewModelScope.launch { repository.deleteWaterLogById(id) }
+                    viewModelScope.launch {
+                        repository.deleteWaterLogById(id)
+                        WidgetSyncHelper.notifyAllWidgets(appContext)
+                    }
                 }
             )
         }
@@ -578,12 +531,14 @@ class HabitFlowViewModel(
     fun deleteWaterLog(log: WaterLogEntity) {
         viewModelScope.launch {
             repository.deleteWaterLog(log)
+            WidgetSyncHelper.notifyAllWidgets(appContext)
             emitMessage(
                 message = "Removed ${log.amountMl} ml entry",
                 actionLabel = "Undo",
                 onUndo = {
                     viewModelScope.launch {
                         repository.addWater(log.amountMl, log.drinkType, log.dateString)
+                        WidgetSyncHelper.notifyAllWidgets(appContext)
                     }
                 }
             )
@@ -593,6 +548,7 @@ class HabitFlowViewModel(
     fun updateWaterGoal(goalMl: Int) {
         val clamped = goalMl.coerceIn(500, 6000)
         updateTheme { it.copy(dailyWaterGoalMl = clamped) }
+        WidgetSyncHelper.notifyAllWidgets(appContext)
         emitMessage("Daily hydration goal set to $clamped ml")
     }
 

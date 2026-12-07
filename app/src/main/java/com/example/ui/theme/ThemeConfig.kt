@@ -85,10 +85,11 @@ enum class GlassPreset(val label: String) {
 @Immutable
 @Serializable
 data class GlassConfig(
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     val styleMode: GlassStyleMode = GlassStyleMode.REGULAR,
     val tiltHighlight: Boolean = true,
     val reduceTransparency: Boolean = false,
+    val autoStepDown60Fps: Boolean = true,
     val refractionStrength: Float = 0.42f,
     val edgeThickness: Float = 0.38f,
     val dispersion: Float = 0.24f,
@@ -234,7 +235,7 @@ data class ThemeConfig(
     val animationSpeed: Float = 1.0f,
     val bounciness: Bounciness = Bounciness.BALANCED,
     val hapticStrength: HapticStrength = HapticStrength.LIGHT,
-    val glass: GlassConfig = GlassConfig(enabled = false),
+    val glass: GlassConfig = GlassConfig(enabled = true),
     val wallpaper: WallpaperConfig = WallpaperConfig(),
     val hasCompletedOnboarding: Boolean = false,
     val dailyWaterGoalMl: Int = 2500,

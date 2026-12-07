@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -85,6 +86,7 @@ import com.example.ui.components.EditorialScreenHeader
 import com.example.ui.components.EmptyStateArtType
 import com.example.ui.components.GeometricEmptyState
 import com.example.ui.components.MetricBadge
+import com.example.ui.components.RefinedLinearProgress
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassBottomSheet
 import com.example.ui.glass.HabitFlowGlassButton
@@ -261,10 +263,56 @@ fun TasksScreen(
                 )
             }
 
-            // Segmented Tabs: Today / Upcoming / Completed / All (Vitro Liquid Glass controls)
+            // Spatial Glass Task Overview Summary
+            item(key = "tasks_summary_hero") {
+                if (tasks.isNotEmpty()) {
+                    val completedCount = tasks.size - openCount
+                    val highOpenCount = tasks.count { !it.isCompleted && it.priority.equals("High", ignoreCase = true) }
+                    val ratio = completedCount.toFloat() / tasks.size.coerceAtLeast(1)
+                    HabitCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        useGlassWhenEnabled = true
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("FOCUS QUEUE", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                                Text(
+                                    text = if (openCount == 0) "All tasks completed" else "$openCount open tasks remaining",
+                                    style = MaterialTheme.typography.titleSmall.tabular(),
+                                    color = cs.onSurface
+                                )
+                            }
+                            if (highOpenCount > 0) {
+                                MetricBadge(
+                                    label = "$highOpenCount High",
+                                    containerColor = cs.errorContainer,
+                                    contentColor = cs.onErrorContainer
+                                )
+                            } else {
+                                MetricBadge(
+                                    label = "${(ratio * 100).toInt()}% done",
+                                    containerColor = domain.successContainer,
+                                    contentColor = domain.onSuccessContainer
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        RefinedLinearProgress(
+                            progress = ratio,
+                            height = 6.dp,
+                            fillColor = if (openCount == 0) domain.success else cs.primary
+                        )
+                    }
+                }
+            }
+
+            // Segmented Tabs: Today / Upcoming / Completed / All
             item(key = "tasks_tabs") {
                 LazyRow(
-                    modifier = Modifier.habitFlowGlassContainer(spacing = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(TASK_TABS, key = { it }) { tab ->
@@ -294,14 +342,13 @@ fun TasksScreen(
                             }
                         },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.large,
+                        shape = CircleShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("tasks_search_input")
                     )
 
                     LazyRow(
-                        modifier = Modifier.habitFlowGlassContainer(spacing = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(listOf("All", "High", "Medium", "Low"), key = { "prio_$it" }) { prio ->
@@ -314,7 +361,6 @@ fun TasksScreen(
                     }
 
                     LazyRow(
-                        modifier = Modifier.habitFlowGlassContainer(spacing = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(listOf("All") + TASK_CATEGORIES, key = { "cat_$it" }) { cat ->
@@ -434,6 +480,14 @@ fun TasksScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                // Priority indicator accent bar
+                                Box(
+                                    modifier = Modifier
+                                        .width(4.dp)
+                                        .height(42.dp)
+                                        .clip(CircleShape)
+                                        .background(if (task.isCompleted) cs.outlineVariant else priorityColor)
+                                )
                                 if (reorderMode) {
                                     Icon(
                                         imageVector = Icons.Rounded.DragHandle,

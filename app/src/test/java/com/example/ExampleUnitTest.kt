@@ -2,8 +2,11 @@ package com.example
 
 import com.example.data.StreakCalculator
 import com.example.ui.theme.ContrastLevel
+import com.example.ui.theme.GlassConfig
 import com.example.ui.theme.HctSchemeGenerator
+import com.example.widget.WaterWidgetProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,5 +28,28 @@ class ExampleUnitTest {
         assertEquals("#006874", HctSchemeGenerator.argbToHex(argb!!))
         val scheme = HctSchemeGenerator.generateColorScheme(argb, darkTheme = false, ContrastLevel.STANDARD, false)
         assertTrue(scheme.primary.alpha == 1f)
+    }
+
+    @Test
+    fun glassAutoStepDownRoundTripsInJson() {
+        assertTrue(GlassConfig().autoStepDown60Fps)
+        val disabled = GlassConfig(autoStepDown60Fps = false)
+        val parsed = GlassConfig.fromJson(disabled.toJson()).getOrThrow()
+        assertFalse(parsed.autoStepDown60Fps)
+    }
+
+    @Test
+    fun waterWidgetSummaryComputesProgressAndGoalReached() {
+        val partial = WaterWidgetProvider.summarizeHydration(consumedMl = 1250, goalMl = 2500)
+        assertEquals("1250 ml", partial.valueText)
+        assertEquals("1250 / 2500 ml", partial.statusText)
+        assertEquals(50, partial.percent)
+        assertFalse(partial.goalReached)
+
+        val complete = WaterWidgetProvider.summarizeHydration(consumedMl = 3000, goalMl = 2500)
+        assertEquals("3000 ml", complete.valueText)
+        assertEquals("Goal reached", complete.statusText)
+        assertEquals(100, complete.percent)
+        assertTrue(complete.goalReached)
     }
 }

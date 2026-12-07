@@ -52,6 +52,12 @@ interface HabitFlowDao {
     @Query("SELECT * FROM completions WHERE dateString = :dateString")
     fun getCompletionsForDate(dateString: String): Flow<List<CompletionEntity>>
 
+    @Query("SELECT habitId FROM completions WHERE dateString = :dateString")
+    suspend fun getCompletedHabitIdsForDateOnce(dateString: String): List<String>
+
+    @Query("SELECT * FROM completions WHERE dateString >= :sinceDate ORDER BY dateString DESC")
+    suspend fun getCompletionsSinceOnce(sinceDate: String): List<CompletionEntity>
+
     @Query("SELECT * FROM completions WHERE habitId = :habitId AND dateString = :dateString LIMIT 1")
     suspend fun getCompletion(habitId: String, dateString: String): CompletionEntity?
 
@@ -129,6 +135,12 @@ interface HabitFlowDao {
 
     @Query("SELECT * FROM water_logs WHERE dateString = :dateString ORDER BY timestamp DESC")
     fun getWaterLogsForDate(dateString: String): Flow<List<WaterLogEntity>>
+
+    @Query("SELECT COALESCE(SUM(amountMl), 0) FROM water_logs WHERE dateString = :dateString")
+    suspend fun getWaterTotalForDateOnce(dateString: String): Int
+
+    @Query("SELECT id FROM water_logs WHERE dateString = :dateString ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLatestWaterLogIdForDate(dateString: String): Long?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWaterLog(log: WaterLogEntity): Long

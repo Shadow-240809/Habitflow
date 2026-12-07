@@ -73,6 +73,7 @@ import com.example.ui.HabitWithStats
 import com.example.ui.components.CompactIconBadge
 import com.example.ui.components.MetricBadge
 import com.example.ui.components.RefinedLinearProgress
+import com.example.ui.components.SpatialRadialProgressRing
 import com.example.ui.components.habitIconForKey
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassIconButton
@@ -173,7 +174,6 @@ fun HabitDetailScreen(
             modifier = Modifier
                 .widthIn(max = 680.dp)
                 .fillMaxSize()
-                .habitFlowScrollEdgeEffect(bottom = 28.dp)
                 .testTag("habit_detail_screen"),
             contentPadding = PaddingValues(
                 start = spacing.screenHorizontal,
@@ -205,6 +205,7 @@ fun HabitDetailScreen(
                             onClick = { showEditSheet = true },
                             tintColor = cs.surfaceContainer,
                             contentColor = cs.onSurface,
+                            useGlassShader = false,
                             modifier = Modifier.testTag("habit_detail_edit")
                         ) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit habit")
@@ -213,6 +214,7 @@ fun HabitDetailScreen(
                             onClick = { showDeleteConfirm = true },
                             tintColor = cs.surfaceContainer,
                             contentColor = cs.error,
+                            useGlassShader = false,
                             modifier = Modifier.testTag("habit_detail_delete")
                         ) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete habit", tint = cs.error)
@@ -221,9 +223,12 @@ fun HabitDetailScreen(
                 }
             }
 
-            // Hero Header Card (solid Material 3 surface for crisp legibility)
+            // Spatial Glass Hero Header Card
             item(key = "detail_hero") {
-                HabitCard(modifier = Modifier.fillMaxWidth()) {
+                HabitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    useGlassWhenEnabled = true
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -249,6 +254,19 @@ fun HabitDetailScreen(
                                 text = if (habit.frequencyPerWeek >= 7) "Daily habit" else "${habit.frequencyPerWeek} times per week",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = cs.onSurfaceVariant
+                            )
+                        }
+                        SpatialRadialProgressRing(
+                            progress = monthPct / 100f,
+                            size = 54.dp,
+                            strokeWidth = 5.5.dp,
+                            fillColor = accent,
+                            trackColor = cs.surfaceContainerHighest.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "$monthPct%",
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
+                                color = cs.onSurface
                             )
                         }
                     }
@@ -608,7 +626,10 @@ private fun DetailMetricCard(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    HabitCard(modifier = modifier) {
+    HabitCard(
+        modifier = modifier,
+        useGlassWhenEnabled = true
+    ) {
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
         Spacer(modifier = Modifier.height(4.dp))
         Text(

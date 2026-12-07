@@ -31,9 +31,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.CompactIconBadge
-import com.example.ui.components.GeometricOnboardingArtwork
+import com.example.ui.components.HabitFlowBrandBadge
 import com.example.ui.components.MetricBadge
-import com.example.ui.components.OnboardingArtType
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassIconButton
 import com.example.ui.glass.habitFlowScrollEdgeEffect
@@ -88,12 +87,15 @@ fun AboutScreen(
             }
 
             item(key = "about_brand") {
-                HabitCard(modifier = Modifier.fillMaxWidth()) {
+                HabitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    useGlassWhenEnabled = true
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        GeometricOnboardingArtwork(type = OnboardingArtType.WELCOME_RHYTHM, size = 76.dp)
+                        HabitFlowBrandBadge(size = 76.dp, bouncy = true)
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("HabitFlow", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
                             Text(

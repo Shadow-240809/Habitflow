@@ -49,8 +49,9 @@ class HabitFlowStartupTest {
             Thread.sleep(20L)
         }
 
-        // 2. Verify Home Dashboard overview & settings actions
+        // 2. Verify Home Dashboard overview, Bento grid & settings actions
         composeRule.onNodeWithTag("home_overview_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_bento_hydration").assertIsDisplayed()
         composeRule.onNodeWithTag("home_settings_button").assertIsDisplayed()
 
         // 3. Navigate to Habits tab & switch to Monthly Insights sub-tab
@@ -101,9 +102,8 @@ class HabitFlowStartupTest {
             Thread.sleep(20L)
         }
         composeRule.mainClock.advanceTimeBy(400L)
-        // Selecting a wallpaper activates Reset, keeps Liquid Glass manual, and renders the one-tap hint
+        // Selecting a wallpaper activates Reset cleanly while Selective Liquid Glass is already active by default
         composeRule.onNodeWithTag("wallpaper_reset_button").assertExists()
-        composeRule.onNodeWithTag("wallpaper_enable_glass_hint_button").assertExists()
         composeRule.onNodeWithTag("wallpaper_cat_mesh").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.onNodeWithTag("wallpaper_mesh_mesh_aurora").assertExists().performClick()

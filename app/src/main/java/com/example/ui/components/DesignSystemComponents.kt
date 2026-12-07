@@ -8,10 +8,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,7 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -450,6 +457,129 @@ fun ErrorRecoveryCard(
         ) {
             Text(actionLabel)
         }
+    }
+}
+
+/**
+ * Smooth spring-animated radial progress ring for hero progress cards & Bento tiles.
+ */
+@Composable
+fun SpatialRadialProgressRing(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    size: Dp = 84.dp,
+    strokeWidth: Dp = 9.dp,
+    fillColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    centerContent: (@Composable BoxScope.() -> Unit)? = null
+) {
+    val motion = LocalHabitMotion.current
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = motion.spatialSpec(),
+        label = "spatial_radial_ring"
+    )
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+            val topLeft = Offset(inset, inset)
+
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+            if (animated > 0.005f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        0f to fillColor.copy(alpha = 0.72f),
+                        0.5f to fillColor,
+                        1f to fillColor
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+        if (centerContent != null) {
+            Box(contentAlignment = Alignment.Center, content = centerContent)
+        }
+    }
+}
+
+/**
+ * Modular Liquid Glass Spatial Bento tile for glanceable Home dashboard summaries and quick actions.
+ */
+@Composable
+fun SpatialBentoTile(
+    eyebrow: String,
+    value: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    useGlassWhenEnabled: Boolean = true,
+    trailingAction: (@Composable () -> Unit)? = null
+) {
+    val cs = MaterialTheme.colorScheme
+    HabitCard(
+        modifier = modifier,
+        useGlassWhenEnabled = useGlassWhenEnabled,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CompactIconBadge(
+                icon = icon,
+                accentColor = accentColor,
+                size = 36.dp,
+                iconSize = 18.dp
+            )
+            if (trailingAction != null) {
+                trailingAction()
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = eyebrow.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.tabular().copy(fontWeight = FontWeight.Bold),
+            color = cs.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = cs.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

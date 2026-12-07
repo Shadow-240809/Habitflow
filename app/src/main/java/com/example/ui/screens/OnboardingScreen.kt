@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.ui.components.CompactIconBadge
 import com.example.ui.components.GeometricOnboardingArtwork
+import com.example.ui.components.HabitFlowBrandBadge
 import com.example.ui.components.MetricBadge
 import com.example.ui.components.OnboardingArtType
 import com.example.ui.components.RefinedLinearProgress
@@ -121,9 +122,7 @@ fun OnboardingScreen(
     var step by rememberSaveable { mutableIntStateOf(0) }
     var userName by rememberSaveable { mutableStateOf(themeConfig.userName) }
     var selectedFocusAreas by rememberSaveable {
-        mutableStateOf(
-            themeConfig.focusAreas.ifEmpty { listOf("Mindfulness", "Reading") }
-        )
+        mutableStateOf(themeConfig.focusAreas)
     }
     var notificationPermissionGranted by remember {
         mutableStateOf(
@@ -314,8 +313,8 @@ fun OnboardingScreen(
 private fun OnboardingWelcomeStep() {
     val cs = MaterialTheme.colorScheme
     Spacer(modifier = Modifier.height(12.dp))
-    GeometricOnboardingArtwork(type = OnboardingArtType.WELCOME_RHYTHM, size = 168.dp)
-    Spacer(modifier = Modifier.height(4.dp))
+    HabitFlowBrandBadge(size = 112.dp, bouncy = true)
+    Spacer(modifier = Modifier.height(8.dp))
     Text(
         text = "HabitFlow",
         style = MaterialTheme.typography.labelMedium,
@@ -335,7 +334,10 @@ private fun OnboardingWelcomeStep() {
         modifier = Modifier.padding(horizontal = 8.dp)
     )
     Spacer(modifier = Modifier.height(4.dp))
-    HabitCard(modifier = Modifier.fillMaxWidth()) {
+    HabitCard(
+        modifier = Modifier.fillMaxWidth(),
+        useGlassWhenEnabled = true
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OnboardingValueRow("Clarity first", "See what matters today without noisy clutter.")
             HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.55f))
@@ -387,7 +389,10 @@ private fun OnboardingPersonalizeStep(
             .testTag("onboarding_name_input")
     )
     val previewName = userName.trim()
-    HabitCard(modifier = Modifier.fillMaxWidth()) {
+    HabitCard(
+        modifier = Modifier.fillMaxWidth(),
+        useGlassWhenEnabled = true
+    ) {
         Text(
             text = "DASHBOARD PREVIEW",
             style = MaterialTheme.typography.labelSmall,
@@ -422,7 +427,7 @@ private fun OnboardingFocusStep(
         textAlign = TextAlign.Center
     )
     Text(
-        text = "Select the areas you want to nurture. We will prepare gentle starter habits you can edit or remove anytime.",
+        text = "Select the areas you want to focus on. Your workspace starts completely clean so you can add your own habits anytime.",
         style = MaterialTheme.typography.bodyMedium,
         color = cs.onSurfaceVariant,
         textAlign = TextAlign.Center
@@ -787,7 +792,10 @@ private fun OnboardingNotificationsStep(
         textAlign = TextAlign.Center
     )
 
-    HabitCard(modifier = Modifier.fillMaxWidth()) {
+    HabitCard(
+        modifier = Modifier.fillMaxWidth(),
+        useGlassWhenEnabled = true
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -878,9 +886,12 @@ private fun OnboardingFinalSetupStep(
         textAlign = TextAlign.Center
     )
 
-    HabitCard(modifier = Modifier.fillMaxWidth()) {
+    HabitCard(
+        modifier = Modifier.fillMaxWidth(),
+        useGlassWhenEnabled = true
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryRow("Focus areas", if (focusCount > 0) "$focusCount selected" else "Default starter set")
+            SummaryRow("Focus areas", if (focusCount > 0) "$focusCount selected" else "Clean slate")
             HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
             SummaryRow(
                 "Appearance",
@@ -888,7 +899,7 @@ private fun OnboardingFinalSetupStep(
                     if (themeConfig.colorSource == ColorSource.DYNAMIC) "Dynamic" else "Custom"
             )
             HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
-            SummaryRow("Liquid Glass", if (themeConfig.glass.enabled) "Selective (Enabled)" else "Off (Minimal M3)")
+            SummaryRow("Liquid Glass", if (themeConfig.glass.enabled) "Selective (Active)" else "Off (Minimal M3)")
             HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
             SummaryRow(
                 "Reminders",

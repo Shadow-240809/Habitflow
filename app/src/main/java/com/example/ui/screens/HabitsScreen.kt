@@ -95,13 +95,13 @@ import com.example.ui.components.HABIT_ICONS
 import com.example.ui.components.HeroHabitCheckButton
 import com.example.ui.components.MetricBadge
 import com.example.ui.components.RefinedLinearProgress
+import com.example.ui.components.SegmentedProgressStrip
 import com.example.ui.components.SegmentedViewSwitch
 import com.example.ui.components.habitIconForKey
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassBottomSheet
 import com.example.ui.glass.HabitFlowGlassButton
 import com.example.ui.glass.HabitFlowGlassChip
-import com.example.ui.glass.habitFlowGlassContainer
 import com.example.ui.glass.habitFlowScrollEdgeEffect
 import com.example.ui.theme.HabitCategory
 import com.example.ui.theme.LocalDomainColors
@@ -237,6 +237,8 @@ fun HabitsScreen(
                     HabitsListBody(
                         filteredHabits = filteredHabits,
                         allHabitsCount = habitsWithStats.size,
+                        completedToday = completedToday,
+                        todayDateString = todayDateString,
                         selectedFilter = selectedFilter,
                         searchQuery = searchQuery,
                         onSearchQueryChange = { searchQuery = it },
@@ -281,6 +283,8 @@ fun HabitsScreen(
 private fun HabitsListBody(
     filteredHabits: List<HabitWithStats>,
     allHabitsCount: Int,
+    completedToday: Int,
+    todayDateString: String,
     selectedFilter: String,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -293,6 +297,7 @@ private fun HabitsListBody(
     val cs = MaterialTheme.colorScheme
     val domain = LocalDomainColors.current
     val spacing = LocalHabitSpacing.current
+    val last7Days = remember(todayDateString) { StreakCalculator.lastSevenDays(todayDateString) }
 
     val activeFilterLabel = when {
         selectedFilter == HabitCategory.ALL.name -> "All"
@@ -313,6 +318,43 @@ private fun HabitsListBody(
         ),
         verticalArrangement = Arrangement.spacedBy(spacing.itemGap)
     ) {
+        item(key = "habit_cadence_summary") {
+            if (allHabitsCount > 0) {
+                val allDone = completedToday == allHabitsCount
+                HabitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    useGlassWhenEnabled = true
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("DAILY MOMENTUM", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                            Text(
+                                text = if (allDone) "All $allHabitsCount habits complete" else "$completedToday of $allHabitsCount checked off",
+                                style = MaterialTheme.typography.titleSmall.tabular(),
+                                color = cs.onSurface
+                            )
+                        }
+                        MetricBadge(
+                            label = "${((completedToday * 100) / allHabitsCount.coerceAtLeast(1))}%",
+                            containerColor = if (allDone) domain.successContainer else cs.primaryContainer,
+                            contentColor = if (allDone) domain.onSuccessContainer else cs.onPrimaryContainer
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SegmentedProgressStrip(
+                        completed = completedToday,
+                        total = allHabitsCount,
+                        height = 6.dp,
+                        fillColor = if (allDone) domain.success else cs.primary
+                    )
+                }
+            }
+        }
+
         item(key = "habit_search") {
             OutlinedTextField(
                 value = searchQuery,
@@ -327,7 +369,7 @@ private fun HabitsListBody(
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.large,
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("habits_search_input")
@@ -336,7 +378,6 @@ private fun HabitsListBody(
 
         item(key = "habit_categories") {
             LazyRow(
-                modifier = Modifier.habitFlowGlassContainer(spacing = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 2.dp)
             ) {
@@ -457,7 +498,59 @@ private fun HabitsListBody(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 7-day cadence pills (monochrome surface vs harmonized accent)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        last7Days.forEach { (dateStr, dayLabel) ->
+                            val dayDone = dateStr in item.completedDates
+                            val isTodayCell = dateStr == todayDateString
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                dayDone -> accent
+                                                isTodayCell -> accent.copy(alpha = 0.16f)
+                                                else -> cs.surfaceContainerHigh
+                                            }
+                                        )
+                                        .border(
+                                            width = if (isTodayCell && !dayDone) 1.dp else 0.dp,
+                                            color = if (isTodayCell && !dayDone) accent else Color.Transparent,
+                                            shape = CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (dayDone) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = dayLabel.take(1),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isTodayCell) accent else cs.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -556,6 +649,47 @@ fun HabitEditorSheet(
                 style = MaterialTheme.typography.headlineSmall,
                 color = cs.onSurface
             )
+
+            // Live Habit Preview Pill
+            val previewAccent = rememberHarmonizedColor(Color(colorArgb))
+            HabitCard(
+                modifier = Modifier.fillMaxWidth(),
+                useGlassWhenEnabled = true,
+                containerColor = previewAccent.copy(alpha = 0.12f)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CompactIconBadge(
+                        icon = habitIconForKey(iconKey),
+                        accentColor = previewAccent,
+                        size = 42.dp,
+                        iconSize = 21.dp
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = title.trim().ifEmpty { "Habit preview" },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = (if (frequency >= 7) "Daily" else "${frequency}x / week") +
+                                if (reminderEnabled) " • $reminderTime" else "",
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                    MetricBadge(
+                        label = HabitCategory.forIconKey(iconKey).label,
+                        containerColor = previewAccent.copy(alpha = 0.16f),
+                        contentColor = previewAccent
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = title,

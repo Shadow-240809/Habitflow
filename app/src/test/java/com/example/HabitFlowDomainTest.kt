@@ -203,7 +203,8 @@ class HabitFlowDomainTest {
 
         assertTrue(ThemeConfig(glass = clearConfig).isGlassActive)
         assertFalse(ThemeConfig(glass = clearConfig.copy(reduceTransparency = true)).isGlassActive)
-        assertFalse(ThemeConfig().isGlassActive)
+        assertTrue(ThemeConfig().isGlassActive)
+        assertFalse(ThemeConfig(glass = GlassConfig(enabled = false)).isGlassActive)
     }
 
     @Test

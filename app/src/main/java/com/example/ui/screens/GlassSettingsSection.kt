@@ -93,7 +93,7 @@ fun GlassSettingsSection(
                         } else if (glass.reduceTransparency) {
                             "Reduce transparency active • Solid M3 surfaces"
                         } else {
-                            "Off by default • selective refraction on nav & chrome"
+                            "Paused • toggle on for selective glass refraction"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
@@ -175,6 +175,16 @@ fun GlassSettingsSection(
                     onUpdateTheme { it.copy(glass = it.glass.copy(tiltHighlight = tilt)) }
                 },
                 testTag = "settings_tilt_highlight"
+            )
+
+            SettingsToggleRow(
+                title = "Auto 60 FPS glass step-down",
+                subtitle = "Step down to Tonal Translucent (Power Saver) if sustained frame drops occur",
+                checked = glass.autoStepDown60Fps,
+                onCheckedChange = { autoStepDown ->
+                    onUpdateTheme { it.copy(glass = it.glass.copy(autoStepDown60Fps = autoStepDown)) }
+                },
+                testTag = "settings_glass_auto_stepdown"
             )
 
             Spacer(modifier = Modifier.height(12.dp))

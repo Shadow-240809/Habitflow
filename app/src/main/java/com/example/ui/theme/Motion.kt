@@ -58,9 +58,9 @@ data class HabitMotion(
     fun <T> spatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> {
         if (level == AnimationLevel.OFF) return snap()
         val baseStiffness = when (level) {
-            AnimationLevel.EXPRESSIVE -> 420f
-            AnimationLevel.STANDARD -> 480f
-            AnimationLevel.REDUCED -> 750f
+            AnimationLevel.EXPRESSIVE -> 480f
+            AnimationLevel.STANDARD -> 540f
+            AnimationLevel.REDUCED -> 820f
             AnimationLevel.OFF -> 1500f
         }
         return spring(
@@ -73,9 +73,9 @@ data class HabitMotion(
     fun <T> fastSpatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> {
         if (level == AnimationLevel.OFF) return snap()
         val baseStiffness = when (level) {
-            AnimationLevel.EXPRESSIVE -> 780f
-            AnimationLevel.STANDARD -> 880f
-            AnimationLevel.REDUCED -> 1200f
+            AnimationLevel.EXPRESSIVE -> 920f
+            AnimationLevel.STANDARD -> 1020f
+            AnimationLevel.REDUCED -> 1350f
             AnimationLevel.OFF -> 2000f
         }
         return spring(

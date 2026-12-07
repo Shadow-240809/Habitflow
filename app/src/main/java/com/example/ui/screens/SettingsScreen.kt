@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -103,6 +104,9 @@ import com.example.ui.theme.SEED_COLOR_PRESETS
 import com.example.ui.theme.ThemeConfig
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TypographyStyle
+import com.example.widget.HabitsWidgetProvider
+import com.example.widget.WaterWidgetProvider
+import com.example.widget.WidgetSyncHelper
 import com.example.ui.theme.WallpaperConfig
 import com.example.ui.theme.tabular
 import kotlin.math.roundToInt
@@ -166,7 +170,6 @@ fun SettingsScreen(
             modifier = contentModifier
                 .widthIn(max = 680.dp)
                 .fillMaxSize()
-                .habitFlowScrollEdgeEffect(bottom = 28.dp)
                 .testTag("settings_list"),
             contentPadding = PaddingValues(
                 start = spacing.screenHorizontal,
@@ -207,10 +210,11 @@ fun SettingsScreen(
                 }
             }
 
-            // Live Preview Card at top of Settings (follows selective Material 3 surface rules)
+            // Spatial Glass Live Preview Card at top of Settings
             item(key = "settings_live_preview") {
                 HabitCard(
-                    modifier = Modifier.fillMaxWidth().testTag("settings_live_preview")
+                    modifier = Modifier.fillMaxWidth().testTag("settings_live_preview"),
+                    useGlassWhenEnabled = true
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -542,6 +546,62 @@ fun SettingsScreen(
                 }
             }
 
+            // GROUP 6B: ANDROID HOME SCREEN WIDGETS
+            item(key = "settings_group_widgets") {
+                SettingsGroupCard(icon = Icons.Rounded.Widgets, title = "Home Screen Widgets") {
+                    Text(
+                        text = "Add HabitFlow widgets directly to your phone's home screen to check off habits and log water in one tap without opening the app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                WidgetSyncHelper.requestPinWidget(
+                                    context = context,
+                                    providerClass = HabitsWidgetProvider::class.java
+                                ) { supported ->
+                                    if (supported) {
+                                        onMessage("Follow the launcher prompt to place Today's Habits widget")
+                                    } else {
+                                        onMessage("Long-press your home screen -> Widgets -> HabitFlow to add Today's Habits")
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_pin_habits_widget")
+                        ) {
+                            Text("Today's Habits")
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                WidgetSyncHelper.requestPinWidget(
+                                    context = context,
+                                    providerClass = WaterWidgetProvider::class.java
+                                ) { supported ->
+                                    if (supported) {
+                                        onMessage("Follow the launcher prompt to place Hydration widget")
+                                    } else {
+                                        onMessage("Long-press your home screen -> Widgets -> HabitFlow to add Hydration")
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_pin_water_widget")
+                        ) {
+                            Text("Hydration")
+                        }
+                    }
+                }
+            }
+
             // GROUP 7: DATA & BACKUP (Offline JSON SAF)
             item(key = "settings_group_backup") {
                 SettingsGroupCard(icon = Icons.Rounded.Backup, title = "Data & Offline Backup") {
@@ -597,6 +657,7 @@ fun SettingsScreen(
             item(key = "settings_group_about") {
                 HabitCard(
                     modifier = Modifier.fillMaxWidth().testTag("settings_about_button"),
+                    useGlassWhenEnabled = true,
                     onClick = onOpenAbout
                 ) {
                     Row(

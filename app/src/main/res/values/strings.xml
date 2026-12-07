@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">HabitFlow</string>
+    <string name="widget_habits_label">Today\'s Habits</string>
+    <string name="widget_habits_description">Check off daily habits and view streaks directly from your home screen.</string>
+    <string name="widget_water_label">Hydration Quick-Log</string>
+    <string name="widget_water_description">Track daily water intake and log +250 ml or +500 ml in one tap.</string>
 </resources>

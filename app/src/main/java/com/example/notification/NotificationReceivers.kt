@@ -7,6 +7,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.data.StreakCalculator
 import com.example.data.db.AppDatabase
 import com.example.data.db.CompletionEntity
+import com.example.widget.WidgetSyncHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,6 +67,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         val today = StreakCalculator.todayDateString()
                         if (itemType == "habit") {
                             dao.insertCompletion(CompletionEntity(habitId = itemId, dateString = today))
+                            WidgetSyncHelper.notifyAllWidgets(context.applicationContext)
                         } else if (itemType == "routine") {
                             val routineId = itemId.toLongOrNull()
                             if (routineId != null) {

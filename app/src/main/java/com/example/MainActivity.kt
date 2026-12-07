@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,8 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -50,6 +49,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -73,6 +73,7 @@ import com.example.ui.screens.WaterScreen
 import com.example.ui.theme.HabitFlowTheme
 import com.example.ui.theme.LocalHabitMotion
 import com.example.ui.theme.ThemeConfig
+import com.example.widget.WidgetSyncHelper
 
 object Routes {
     const val HOME = "home"
@@ -99,9 +100,12 @@ private val TOP_LEVEL_DESTINATIONS = listOf(
 private val TAB_ORDER = TOP_LEVEL_DESTINATIONS.mapIndexed { idx, item -> item.route to idx }.toMap()
 
 class MainActivity : ComponentActivity() {
+    private val pendingWidgetTab = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingWidgetTab.value = intent?.getStringExtra(WidgetSyncHelper.EXTRA_OPEN_TAB)
 
         val app = application as HabitFlowApp
 
@@ -120,7 +124,9 @@ class MainActivity : ComponentActivity() {
                 if (themeConfigOrNull != null) {
                     HabitFlowRootShell(
                         themeConfig = config,
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        pendingWidgetTab = pendingWidgetTab.value,
+                        onConsumeWidgetTab = { pendingWidgetTab.value = null }
                     )
                 } else {
                     Box(
@@ -132,20 +138,56 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(WidgetSyncHelper.EXTRA_OPEN_TAB)?.let { tab ->
+            pendingWidgetTab.value = tab
+        }
+    }
 }
 
 @Composable
 private fun HabitFlowRootShell(
     themeConfig: ThemeConfig,
-    viewModel: HabitFlowViewModel
+    viewModel: HabitFlowViewModel,
+    pendingWidgetTab: String? = null,
+    onConsumeWidgetTab: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val motion = LocalHabitMotion.current
-    var activeRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = if (themeConfig.hasCompletedOnboarding) {
+        backStackEntry?.destination?.route ?: Routes.HOME
+    } else {
+        Routes.HOME
+    }
+    val isTopLevel = currentRoute in TAB_ORDER
     val showWallpaper = themeConfig.wallpaper.isVisibleOnRoute(
-        route = activeRoute,
+        route = currentRoute,
         isOnboarding = !themeConfig.hasCompletedOnboarding
     )
+
+    fun navigateTopLevel(route: String) {
+        if (route == currentRoute) return
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    LaunchedEffect(pendingWidgetTab, themeConfig.hasCompletedOnboarding) {
+        val target = pendingWidgetTab
+        if (themeConfig.hasCompletedOnboarding && target != null && target in TAB_ORDER) {
+            navigateTopLevel(target)
+            onConsumeWidgetTab()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarEvents.collect { event ->
@@ -162,36 +204,91 @@ private fun HabitFlowRootShell(
         }
     }
 
-    HabitFlowGlassRoot(
-        showWallpaper = showWallpaper,
-        onTierSteppedDown = { newTier ->
-            viewModel.emitMessage("Glass stepped down to ${newTier.label} for smooth 60 FPS")
-        }
-    ) { backdropCaptureModifier ->
-        AnimatedContent(
-            targetState = themeConfig.hasCompletedOnboarding,
-            transitionSpec = {
-                (scaleIn(motion.spatialSpec(), initialScale = 0.96f) + fadeIn(motion.effectsSpec())) togetherWith
-                    (scaleOut(motion.spatialSpec(), targetScale = 1.04f) + fadeOut(motion.effectsSpec()))
-            },
-            label = "onboarding_to_main"
-        ) { onboarded ->
-            if (!onboarded) {
-                OnboardingScreen(
-                    themeConfig = themeConfig,
-                    onUpdateTheme = viewModel::updateTheme,
-                    onFinish = { userName, focusAreas ->
-                        viewModel.applyOnboardingPreferences(userName, focusAreas)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 700.dp
+
+        HabitFlowGlassRoot(
+            showWallpaper = showWallpaper,
+            onTierSteppedDown = { newTier ->
+                viewModel.emitMessage(
+                    message = "Glass stepped down to ${newTier.label} for smooth 60 FPS",
+                    actionLabel = "Turn off",
+                    onUndo = {
+                        viewModel.updateTheme { cfg ->
+                            cfg.copy(glass = cfg.glass.copy(autoStepDown60Fps = false))
+                        }
                     }
                 )
-            } else {
-                MainNavigationShell(
-                    themeConfig = themeConfig,
-                    viewModel = viewModel,
-                    snackbarHostState = snackbarHostState,
-                    backdropCaptureModifier = backdropCaptureModifier,
-                    onActiveRouteChanged = { activeRoute = it }
-                )
+            },
+            overlay = {
+                if (themeConfig.hasCompletedOnboarding) {
+                    if (useRail && isTopLevel) {
+                        HabitNavigationRail(
+                            items = TOP_LEVEL_DESTINATIONS,
+                            currentRoute = currentRoute,
+                            onSelect = { navigateTopLevel(it.route) },
+                            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                            modifier = Modifier.align(Alignment.CenterStart)
+                        )
+                    }
+
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(
+                                bottom = if (!useRail && isTopLevel) 92.dp else 16.dp,
+                                start = if (useRail && isTopLevel) 112.dp else 16.dp,
+                                end = 16.dp
+                            )
+                    )
+
+                    if (!useRail && isTopLevel) {
+                        HabitFlowGlassNavigation(
+                            items = TOP_LEVEL_DESTINATIONS,
+                            currentRoute = currentRoute,
+                            onSelect = { navigateTopLevel(it.route) },
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
+                } else {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
+                    )
+                }
+            }
+        ) { _ ->
+            AnimatedContent(
+                targetState = themeConfig.hasCompletedOnboarding,
+                transitionSpec = {
+                    fadeIn(motion.effectsSpec()) togetherWith fadeOut(motion.effectsSpec())
+                },
+                label = "onboarding_to_main"
+            ) { onboarded ->
+                if (!onboarded) {
+                    OnboardingScreen(
+                        themeConfig = themeConfig,
+                        onUpdateTheme = viewModel::updateTheme,
+                        onFinish = { userName, focusAreas ->
+                            viewModel.applyOnboardingPreferences(userName, focusAreas)
+                        }
+                    )
+                } else {
+                    MainNavigationShell(
+                        themeConfig = themeConfig,
+                        viewModel = viewModel,
+                        navController = navController,
+                        currentRoute = currentRoute,
+                        useRail = useRail,
+                        isTopLevel = isTopLevel,
+                        onNavigateTopLevel = ::navigateTopLevel
+                    )
+                }
             }
         }
     }
@@ -201,69 +298,32 @@ private fun HabitFlowRootShell(
 private fun MainNavigationShell(
     themeConfig: ThemeConfig,
     viewModel: HabitFlowViewModel,
-    snackbarHostState: SnackbarHostState,
-    backdropCaptureModifier: Modifier,
-    onActiveRouteChanged: (String) -> Unit
+    navController: NavHostController,
+    currentRoute: String,
+    useRail: Boolean,
+    isTopLevel: Boolean,
+    onNavigateTopLevel: (String) -> Unit
 ) {
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
     val motion = LocalHabitMotion.current
-
-    LaunchedEffect(currentRoute) {
-        onActiveRouteChanged(currentRoute)
-    }
-
     var habitsSubTab by rememberSaveable { mutableStateOf("habits") }
-
-    val habitsWithStats by viewModel.habitsWithStats.collectAsStateWithLifecycle()
-    val allCompletions by viewModel.completions.collectAsStateWithLifecycle()
-    val routineItems by viewModel.routineItems.collectAsStateWithLifecycle()
-    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
-    val waterLogs by viewModel.waterLogs.collectAsStateWithLifecycle()
     val todayDateString by viewModel.todayDateString.collectAsStateWithLifecycle()
-    val pendingRestorePreview by viewModel.pendingRestorePreview.collectAsStateWithLifecycle()
-    val backupBusy by viewModel.backupBusy.collectAsStateWithLifecycle()
-    val wallpaperBusy by viewModel.wallpaperBusy.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshDateIfChanged()
         onPauseOrDispose { }
     }
 
-    val isTopLevel = currentRoute in TAB_ORDER
+    fun navigateTopLevel(route: String) = onNavigateTopLevel(route)
 
-    fun navigateTopLevel(route: String) {
-        if (route == currentRoute) return
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 700.dp
-
-        Row(modifier = Modifier.fillMaxSize()) {
-            if (useRail && isTopLevel) {
-                HabitNavigationRail(
-                    items = TOP_LEVEL_DESTINATIONS,
-                    currentRoute = currentRoute,
-                    onSelect = { navigateTopLevel(it.route) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
-                )
-            }
-
-            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                NavHost(
-                    navController = navController,
-                    startDestination = Routes.HOME,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(backdropCaptureModifier),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = if (useRail && isTopLevel) 100.dp else 0.dp)
+    ) {
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.fillMaxSize(),
                     enterTransition = {
                         val fromRoute = initialState.destination.route
                         val toRoute = targetState.destination.route
@@ -273,11 +333,11 @@ private fun MainNavigationShell(
                             fadeIn(motion.fastEffectsSpec())
                         } else if (fromIdx != null && toIdx != null) {
                             val dir = if (toIdx >= fromIdx) 1 else -1
-                            slideInHorizontally(motion.spatialSpec()) { dir * (it / 5) } +
-                                fadeIn(motion.effectsSpec())
+                            slideInHorizontally(motion.fastSpatialSpec()) { dir * (it / 18) } +
+                                fadeIn(motion.fastEffectsSpec())
                         } else {
-                            scaleIn(motion.spatialSpec(), initialScale = 0.94f) +
-                                fadeIn(motion.effectsSpec())
+                            slideInHorizontally(motion.fastSpatialSpec()) { it / 12 } +
+                                fadeIn(motion.fastEffectsSpec())
                         }
                     },
                     exitTransition = {
@@ -289,23 +349,28 @@ private fun MainNavigationShell(
                             fadeOut(motion.fastEffectsSpec())
                         } else if (fromIdx != null && toIdx != null) {
                             val dir = if (toIdx >= fromIdx) -1 else 1
-                            slideOutHorizontally(motion.spatialSpec()) { dir * (it / 5) } +
-                                fadeOut(motion.effectsSpec())
+                            slideOutHorizontally(motion.fastSpatialSpec()) { dir * (it / 18) } +
+                                fadeOut(motion.fastEffectsSpec())
                         } else {
-                            scaleOut(motion.spatialSpec(), targetScale = 1.03f) +
-                                fadeOut(motion.effectsSpec())
+                            slideOutHorizontally(motion.fastSpatialSpec()) { -it / 14 } +
+                                fadeOut(motion.fastEffectsSpec())
                         }
                     },
                     popEnterTransition = {
                         if (motion.isOff) fadeIn(motion.fastEffectsSpec())
-                        else scaleIn(motion.spatialSpec(), initialScale = 1.03f) + fadeIn(motion.effectsSpec())
+                        else slideInHorizontally(motion.fastSpatialSpec()) { -it / 14 } + fadeIn(motion.fastEffectsSpec())
                     },
                     popExitTransition = {
                         if (motion.isOff) fadeOut(motion.fastEffectsSpec())
-                        else scaleOut(motion.spatialSpec(), targetScale = 0.94f) + fadeOut(motion.effectsSpec())
+                        else slideOutHorizontally(motion.fastSpatialSpec()) { it / 12 } + fadeOut(motion.fastEffectsSpec())
                     }
                 ) {
                     composable(Routes.HOME) {
+                        val habitsWithStats by viewModel.habitsWithStats.collectAsStateWithLifecycle()
+                        val allCompletions by viewModel.completions.collectAsStateWithLifecycle()
+                        val routineItems by viewModel.routineItems.collectAsStateWithLifecycle()
+                        val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+                        val waterLogs by viewModel.waterLogs.collectAsStateWithLifecycle()
                         HomeScreen(
                             userName = themeConfig.userName,
                             habitsWithStats = habitsWithStats,
@@ -332,6 +397,7 @@ private fun MainNavigationShell(
                     }
 
                     composable(Routes.HABITS) {
+                        val habitsWithStats by viewModel.habitsWithStats.collectAsStateWithLifecycle()
                         HabitsScreen(
                             habitsWithStats = habitsWithStats,
                             todayDateString = todayDateString,
@@ -354,6 +420,7 @@ private fun MainNavigationShell(
                         route = Routes.HABIT_DETAIL,
                         arguments = listOf(navArgument("habitId") { type = NavType.StringType })
                     ) { entry ->
+                        val habitsWithStats by viewModel.habitsWithStats.collectAsStateWithLifecycle()
                         val habitId = entry.arguments?.getString("habitId").orEmpty()
                         val habitItem = habitsWithStats.firstOrNull { it.habit.id == habitId }
                         HabitDetailScreen(
@@ -378,6 +445,7 @@ private fun MainNavigationShell(
                     }
 
                     composable(Routes.ROUTINE) {
+                        val routineItems by viewModel.routineItems.collectAsStateWithLifecycle()
                         RoutineScreen(
                             routineItems = routineItems,
                             todayDateString = todayDateString,
@@ -393,6 +461,7 @@ private fun MainNavigationShell(
                     }
 
                     composable(Routes.TASKS) {
+                        val tasks by viewModel.tasks.collectAsStateWithLifecycle()
                         TasksScreen(
                             tasks = tasks,
                             todayDateString = todayDateString,
@@ -404,6 +473,7 @@ private fun MainNavigationShell(
                     }
 
                     composable(Routes.WATER) {
+                        val waterLogs by viewModel.waterLogs.collectAsStateWithLifecycle()
                         WaterScreen(
                             waterLogs = waterLogs,
                             dailyGoalMl = themeConfig.dailyWaterGoalMl,
@@ -416,6 +486,9 @@ private fun MainNavigationShell(
                     }
 
                     composable(Routes.SETTINGS) {
+                        val wallpaperBusy by viewModel.wallpaperBusy.collectAsStateWithLifecycle()
+                        val pendingRestorePreview by viewModel.pendingRestorePreview.collectAsStateWithLifecycle()
+                        val backupBusy by viewModel.backupBusy.collectAsStateWithLifecycle()
                         SettingsScreen(
                             themeConfig = themeConfig,
                             onUpdateTheme = viewModel::updateTheme,
@@ -443,28 +516,5 @@ private fun MainNavigationShell(
                         )
                     }
                 }
-
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(
-                            bottom = if (!useRail && isTopLevel) 92.dp else 16.dp,
-                            start = 16.dp,
-                            end = 16.dp
-                        )
-                )
-
-                if (!useRail && isTopLevel) {
-                    HabitFlowGlassNavigation(
-                        items = TOP_LEVEL_DESTINATIONS,
-                        currentRoute = currentRoute,
-                        onSelect = { navigateTopLevel(it.route) },
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                }
-            }
-        }
     }
 }

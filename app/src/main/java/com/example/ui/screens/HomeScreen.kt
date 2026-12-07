@@ -84,6 +84,8 @@ import com.example.ui.components.OdometerCounter
 import com.example.ui.components.RefinedLinearProgress
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.SegmentedProgressStrip
+import com.example.ui.components.SpatialBentoTile
+import com.example.ui.components.SpatialRadialProgressRing
 import com.example.ui.components.habitIconForKey
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassBottomSheet
@@ -153,11 +155,16 @@ fun HomeScreen(
     val waterTodayMl = remember(waterLogs, todayDateString) {
         waterLogs.filter { it.dateString == todayDateString }.sumOf { it.amountMl }
     }
+    val waterPct = if (dailyWaterGoalMl > 0) ((waterTodayMl * 100) / dailyWaterGoalMl).coerceIn(0, 100) else 0
     val tasksDueToday = remember(tasks, todayDateString) {
         tasks.filter { !it.isCompleted && (it.dueDateMillis == 0L || StreakCalculator.isSameLocalDay(it.dueDateMillis, todayDateString)) }
     }
     val routineDoneCount = remember(routineItems, todayDateString) {
         routineItems.count { it.isCompleted && it.lastCompletedDate == todayDateString }
+    }
+    val activeReminderCount = remember(habitsWithStats, routineItems) {
+        habitsWithStats.count { it.habit.reminderEnabled && it.habit.reminderTime.isNotBlank() } +
+            routineItems.count { it.reminderEnabled }
     }
     val last7Days = remember(todayDateString) { StreakCalculator.lastSevenDays(todayDateString) }
     val completionsByDate = remember(allCompletions) {
@@ -204,17 +211,30 @@ fun HomeScreen(
                                 onClick = { showNotificationsSheet = true },
                                 tintColor = cs.surfaceContainer,
                                 contentColor = cs.onSurfaceVariant,
+                                sampleContent = false,
                                 modifier = Modifier.testTag("home_notifications_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Notifications,
-                                    contentDescription = "Active reminders"
-                                )
+                                Box {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Notifications,
+                                        contentDescription = "Active reminders"
+                                    )
+                                    if (activeReminderCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.primary)
+                                        )
+                                    }
+                                }
                             }
                             HabitFlowGlassIconButton(
                                 onClick = onOpenSettings,
                                 tintColor = cs.surfaceContainer,
                                 contentColor = cs.onSurfaceVariant,
+                                sampleContent = false,
                                 modifier = Modifier.testTag("home_settings_button")
                             ) {
                                 Icon(
@@ -227,27 +247,32 @@ fun HomeScreen(
                 )
             }
 
-            // 2. Daily Overview Panel (Crisp solid Material 3 surface for legibility)
+            // 2. Spatial Glass Daily Overview Hero Card
             item(key = "home_daily_overview") {
+                val heroAccent = if (todayProgress >= 1f && totalHabits > 0) domain.success else cs.primary
                 HabitCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("home_overview_card")
+                        .testTag("home_overview_card"),
+                    useGlassWhenEnabled = true
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text(
-                                text = "TODAY'S PROGRESS",
+                                text = "TODAY'S FLOW",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = cs.onSurfaceVariant
                             )
                             Row(
                                 verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 OdometerCounter(
                                     count = (todayProgress * 100).toInt(),
@@ -255,21 +280,36 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.displayMedium.tabular(),
                                     color = cs.onSurface
                                 )
-                                Text(
-                                    text = "$completedHabits of $totalHabits habits",
-                                    style = MaterialTheme.typography.bodyMedium.tabular(),
-                                    color = cs.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 5.dp)
+                                MetricBadge(
+                                    label = if (topStreak > 0) "${topStreak}d streak" else "Day 1",
+                                    icon = Icons.Rounded.LocalFireDepartment,
+                                    containerColor = domain.streakFireContainer,
+                                    contentColor = domain.onStreakFireContainer,
+                                    modifier = Modifier.padding(bottom = 4.dp)
                                 )
                             }
+                            Text(
+                                text = "$completedHabits of $totalHabits habits completed",
+                                style = MaterialTheme.typography.bodyMedium.tabular(),
+                                color = cs.onSurfaceVariant
+                            )
                         }
 
-                        MetricBadge(
-                            label = if (topStreak > 0) "${topStreak}d streak" else "Day 1",
-                            icon = Icons.Rounded.LocalFireDepartment,
-                            containerColor = domain.streakFireContainer,
-                            contentColor = domain.onStreakFireContainer
-                        )
+                        Spacer(modifier = Modifier.size(12.dp))
+
+                        SpatialRadialProgressRing(
+                            progress = todayProgress,
+                            size = 86.dp,
+                            strokeWidth = 9.dp,
+                            fillColor = heroAccent,
+                            trackColor = cs.surfaceContainerHighest.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "$completedHabits/$totalHabits",
+                                style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
+                                color = cs.onSurface
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -277,12 +317,12 @@ fun HomeScreen(
                     SegmentedProgressStrip(
                         completed = completedHabits,
                         total = totalHabits,
-                        height = 10.dp,
-                        fillColor = if (todayProgress >= 1f && totalHabits > 0) domain.success else cs.primary,
-                        trackColor = cs.surfaceContainerHighest
+                        height = 9.dp,
+                        fillColor = heroAccent,
+                        trackColor = cs.surfaceContainerHighest.copy(alpha = 0.75f)
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -296,7 +336,8 @@ fun HomeScreen(
                                 else -> "${totalHabits - completedHabits} remaining today"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (completedHabits == totalHabits && totalHabits > 0) domain.success else cs.onSurfaceVariant
+                            color = if (completedHabits == totalHabits && totalHabits > 0) domain.success else cs.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
                         )
 
                         TextButton(
@@ -312,6 +353,95 @@ fun HomeScreen(
                 }
             }
 
+            // 2b. 2x2 Spatial Bento Summary Grid (Instant glanceability + 1-tap quick actions)
+            item(key = "home_bento_grid") {
+                val weekTotal = last7Days.sumOf { (d, _) -> completionsByDate[d] ?: 0 }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpatialBentoTile(
+                            eyebrow = "Hydration",
+                            value = "$waterTodayMl ml",
+                            subtitle = "$waterPct% of $dailyWaterGoalMl ml",
+                            icon = Icons.Rounded.WaterDrop,
+                            accentColor = domain.hydration,
+                            onClick = { onNavigateToTab(Routes.WATER) },
+                            useGlassWhenEnabled = true,
+                            trailingAction = {
+                                Surface(
+                                    onClick = { onQuickAddWater(250) },
+                                    shape = CircleShape,
+                                    color = domain.hydrationContainer,
+                                    modifier = Modifier
+                                        .heightIn(min = 36.dp)
+                                        .testTag("home_bento_water_250")
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "+250",
+                                            style = MaterialTheme.typography.labelMedium.tabular(),
+                                            color = domain.onHydrationContainer
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_bento_hydration")
+                        )
+
+                        SpatialBentoTile(
+                            eyebrow = "Routine",
+                            value = "$routineDoneCount / ${routineItems.size}",
+                            subtitle = nextUpRoutine?.let { "${it.timeString} • ${it.title}" } ?: "All steps done",
+                            icon = Icons.Rounded.Schedule,
+                            accentColor = domain.focus,
+                            onClick = { onNavigateToTab(Routes.ROUTINE) },
+                            useGlassWhenEnabled = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_bento_routine")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpatialBentoTile(
+                            eyebrow = "Tasks Due",
+                            value = if (tasksDueToday.isEmpty()) "All clear" else "${tasksDueToday.size} open",
+                            subtitle = tasksDueToday.firstOrNull()?.title ?: "No pending tasks today",
+                            icon = Icons.Rounded.Checklist,
+                            accentColor = cs.primary,
+                            onClick = { onNavigateToTab(Routes.TASKS) },
+                            useGlassWhenEnabled = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_bento_tasks")
+                        )
+
+                        SpatialBentoTile(
+                            eyebrow = "7-Day Rhythm",
+                            value = "$weekTotal check-ins",
+                            subtitle = if (topStreak > 0) "Top streak ${topStreak}d" else "Tap for heatmap",
+                            icon = Icons.Rounded.CalendarMonth,
+                            accentColor = domain.success,
+                            onClick = onOpenMonthlyInsights,
+                            useGlassWhenEnabled = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_bento_rhythm")
+                        )
+                    }
+                }
+            }
+
             // 3. Priority "Next Up" Focus Card
             item(key = "home_next_up") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -323,7 +453,8 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("home_next_up_card"),
-                            containerColor = cs.primaryContainer.copy(alpha = 0.32f),
+                            useGlassWhenEnabled = true,
+                            containerColor = cs.primaryContainer.copy(alpha = 0.36f),
                             onClick = { onOpenHabitDetail(nextUpHabit.habit.id) }
                         ) {
                             Row(
@@ -377,6 +508,7 @@ fun HomeScreen(
                                     shape = CircleShape,
                                     tintColor = cs.primary,
                                     contentColor = cs.onPrimary,
+                                    useGlassShader = false,
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier.testTag("home_next_up_complete_button")
                                 ) {
@@ -395,6 +527,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("home_next_up_card"),
+                            useGlassWhenEnabled = true,
                             containerColor = domain.focusContainer.copy(alpha = 0.42f),
                             onClick = { onNavigateToTab(Routes.ROUTINE) }
                         ) {
@@ -439,6 +572,7 @@ fun HomeScreen(
                                     shape = CircleShape,
                                     tintColor = cs.primary,
                                     contentColor = cs.onPrimary,
+                                    useGlassShader = false,
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier.testTag("home_next_up_complete_button")
                                 ) {
@@ -572,6 +706,29 @@ fun HomeScreen(
                                             text = "• ${item.habit.reminderTime}",
                                             style = MaterialTheme.typography.bodySmall.tabular(),
                                             color = cs.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                // Compact 7-day cadence dot strip
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    last7Days.forEach { (dateStr, _) ->
+                                        val dotDone = dateStr in item.completedDates
+                                        val isTodayDot = dateStr == todayDateString
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (isTodayDot) 9.dp else 7.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    when {
+                                                        dotDone -> accent
+                                                        isTodayDot -> accent.copy(alpha = 0.25f)
+                                                        else -> cs.surfaceContainerHighest
+                                                    }
+                                                )
                                         )
                                     }
                                 }
@@ -754,6 +911,7 @@ fun HomeScreen(
                             shape = CircleShape,
                             tintColor = domain.hydrationContainer,
                             contentColor = domain.onHydrationContainer,
+                            useGlassShader = false,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("home_quick_water_250")
                         ) {

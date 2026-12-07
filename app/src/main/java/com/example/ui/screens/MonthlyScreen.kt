@@ -65,6 +65,7 @@ import com.example.ui.components.EmptyStateArtType
 import com.example.ui.components.GeometricEmptyState
 import com.example.ui.components.MetricBadge
 import com.example.ui.components.RefinedLinearProgress
+import com.example.ui.components.SpatialRadialProgressRing
 import com.example.ui.components.habitIconForKey
 import com.example.ui.glass.HabitCard
 import com.example.ui.glass.HabitFlowGlassChip
@@ -209,10 +210,9 @@ fun MonthlyInsightsContent(
             return@LazyColumn
         }
 
-        // 1. Habit Scope Selector (Vitro Liquid Glass filter controls)
+        // 1. Habit Scope Selector
         item(key = "monthly_habit_filter") {
             LazyRow(
-                modifier = Modifier.habitFlowGlassContainer(spacing = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 2.dp)
             ) {
@@ -233,32 +233,51 @@ fun MonthlyInsightsContent(
             }
         }
 
-        // 2. Weekly & Monthly Summary Cards (solid Material 3 surfaces for crisp stat readability)
+        // 2. Spatial Glass Weekly & Monthly Summary Cards
         item(key = "monthly_summary_metrics") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                HabitCard(modifier = Modifier.weight(1f)) {
-                    Text("MONTH RATE", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "$monthPct%",
-                        style = MaterialTheme.typography.headlineMedium.tabular(),
-                        color = accentColor
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    RefinedLinearProgress(progress = monthPct / 100f, height = 5.dp, fillColor = accentColor)
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Text(
-                        text = "$monthTotalCompletions completed",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                HabitCard(
+                    modifier = Modifier.weight(1f),
+                    useGlassWhenEnabled = true
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("MONTH RATE", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "$monthPct%",
+                                style = MaterialTheme.typography.headlineMedium.tabular(),
+                                color = accentColor
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "$monthTotalCompletions completed",
+                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        SpatialRadialProgressRing(
+                            progress = monthPct / 100f,
+                            size = 48.dp,
+                            strokeWidth = 5.dp,
+                            fillColor = accentColor,
+                            trackColor = cs.surfaceContainerHighest.copy(alpha = 0.7f)
+                        )
+                    }
                 }
-                HabitCard(modifier = Modifier.weight(1f)) {
+                HabitCard(
+                    modifier = Modifier.weight(1f),
+                    useGlassWhenEnabled = true
+                ) {
                     Text("STREAK", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

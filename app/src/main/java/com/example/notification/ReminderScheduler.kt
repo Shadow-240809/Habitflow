@@ -326,7 +326,7 @@ object ReminderScheduler {
         }
 
         val notification = NotificationCompat.Builder(context, ReminderConstants.CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(bodyText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

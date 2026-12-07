@@ -2,10 +2,12 @@
 
 package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -92,6 +94,7 @@ fun WallpaperSettingsSection(
     onExtractAccent: () -> Unit,
     onUpdateTheme: ((ThemeConfig) -> ThemeConfig) -> Unit
 ) {
+    val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
     val wallpaper = themeConfig.wallpaper
@@ -107,13 +110,43 @@ fun WallpaperSettingsSection(
     }
     var glassHintDismissed by rememberSaveable { mutableStateOf(false) }
 
-    // Zero-permission Android Photo Picker (Google Play compliant)
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            selectedCategory = WallpaperSourceType.CUSTOM_PHOTO
+            onImportGalleryPhoto(uri)
+        }
+    }
+
+    // Zero-permission Android Photo Picker with automatic OpenDocument fallback
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             selectedCategory = WallpaperSourceType.CUSTOM_PHOTO
             onImportGalleryPhoto(uri)
+        }
+    }
+
+    fun launchGalleryPicker(preferFiles: Boolean = false) {
+        if (preferFiles || !ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+            runCatching { openDocumentLauncher.launch(arrayOf("image/*")) }
+            return
+        }
+        val launched = runCatching {
+            photoPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }.isSuccess
+        if (!launched) {
+            runCatching { openDocumentLauncher.launch(arrayOf("image/*")) }
         }
     }
 
@@ -427,11 +460,7 @@ fun WallpaperSettingsSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             FilledTonalButton(
-                                onClick = {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
-                                },
+                                onClick = { launchGalleryPicker(preferFiles = false) },
                                 enabled = !wallpaperBusy,
                                 modifier = Modifier
                                     .weight(1f)
@@ -464,6 +493,14 @@ fun WallpaperSettingsSection(
                                     Text("Remove")
                                 }
                             }
+                        }
+                        TextButton(
+                            onClick = { launchGalleryPicker(preferFiles = true) },
+                            enabled = !wallpaperBusy,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("wallpaper_browse_files_button")
+                        ) {
+                            Text("Or pick image from Files / Downloads", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
