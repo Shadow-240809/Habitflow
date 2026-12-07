@@ -27,8 +27,11 @@
   - Built-in curated art, animated mesh gradients, geometric patterns, solid tones, or personal gallery photos (Photo Picker + `OpenDocument` fallback) with HCT accent extraction.
 - **100% Offline & Private**: Room database, DataStore Preferences, local JSON backup/restore via Storage Access Framework, and zero cloud tracking.
 
-## Brand Assets
+## Downloads & Assets
 
+- **GitHub Releases**: [Latest Release (`v2.0.0`)](https://github.com/Shadow-240809/Habitflow/releases/latest)
+- [`assets/HabitFlow-debug.apk`](assets/HabitFlow-debug.apk) — Installable Android Debug APK (`minSdk 24`, `targetSdk 36`)
+- [`assets/habitflow-source.zip`](assets/habitflow-source.zip) — Full tracked project source code archive
 - [`assets/habitflow-icon-512.png`](assets/habitflow-icon-512.png) — 512x512 app icon
 - [`assets/habitflow-mark.svg`](assets/habitflow-mark.svg) — Master vector brand mark (`HabitFlowMark`)
 - [`assets/icon-preview.png`](assets/icon-preview.png) — Squircle, Round, and Android 13+ monochrome icon preview
