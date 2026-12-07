@@ -14,6 +14,16 @@
 
 ---
 
+## Screenshots
+
+| Home | Habits | Routine |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/home.jpg" width="220" alt="HabitFlow Home" /> | <img src="assets/screenshots/habits.jpg" width="220" alt="HabitFlow Habits" /> | <img src="assets/screenshots/routine.jpg" width="220" alt="HabitFlow Routine" /> |
+
+| Tasks | Hydration | Settings |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/tasks.jpg" width="220" alt="HabitFlow Tasks" /> | <img src="assets/screenshots/hydration.jpg" width="220" alt="HabitFlow Hydration" /> | <img src="assets/screenshots/settings.jpg" width="220" alt="HabitFlow Settings" /> |
+
 ## Key Features
 
 - **Habits & Daily Streaks**: Daily (`7x/week`) and flexible weekly (`1..6x/week`) habit tracking powered by timezone-safe local calendar streak calculation (`StreakCalculator`), detailed habit views, and monthly completion heatmaps.
